@@ -5,14 +5,17 @@ Plugin privé pour N.I.N.A. **3.2** : les cibles enregistrées sur [planetarium.
 
 ## Installer
 
-1. Fermer N.I.N.A.
-2. Clic droit sur le zip > Propriétés > **Débloquer** (si la case est là), puis OK.
-3. Dans l'Explorateur, ouvrir `%LOCALAPPDATA%\NINA\Plugins\3.0.0` et y extraire le zip.
-   Résultat attendu : `…\Plugins\3.0.0\Planetarium\Planetarium.Nina.dll`
-4. Lancer N.I.N.A. > onglet **Imaging** > activer le panneau **Planetarium** (boutons en haut à droite).
-5. **Se connecter**, vérifier que le code est le même dans le navigateur, puis **Autoriser**.
+1. Dans N.I.N.A. : **Options > General > Plugin Repositories**, ajouter cette adresse (sans `/` à la fin) :
 
-Mise à jour : mêmes étapes, en remplaçant la DLL. Désinstaller : supprimer le dossier `Planetarium`.
+   `https://planetarium.konzy.space/nina`
+2. Onglet **Plugins** : chercher **Planetarium** parmi les plugins disponibles, l'installer, puis relancer N.I.N.A.
+3. Onglet **Imaging** : activer le panneau **Planetarium** (boutons en haut à droite).
+4. **Se connecter**, vérifier que le code est le même dans le navigateur, puis **Autoriser**.
+
+Les nouvelles versions apparaissent ensuite dans l'onglet **Plugins**.
+
+L'adresse est celle du site, pas de ce dépôt : N.I.N.A. lit les dépôts de plugins sans s'identifier, il ne peut donc pas
+ouvrir un dépôt GitHub privé. Le code reste privé ; seule la DLL compilée est téléchargeable. Elle ne contient aucune clé.
 
 ## Utiliser
 
@@ -37,7 +40,13 @@ en chargeant l'image.
 
 ```bash
 dotnet test tests   # sans N.I.N.A. ni Windows
-./pack.sh           # compile et crée dist/Planetarium-NINA-<version>.zip
+./pack.sh           # compile et crée dist/nina
+```
+
+Publier une version : augmenter `AssemblyVersion` et `AssemblyFileVersion` dans `src/AssemblyInfo.cs`, puis
+
+```bash
+./pack.sh ../planetarium/public/nina   # puis commit et push dans le dépôt planetarium
 ```
 
 Le côté serveur est dans le dépôt `planetarium` : `src/devices.js`, `public/connect.html`, `migrations/012_devices.sql`.
