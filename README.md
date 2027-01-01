@@ -7,7 +7,7 @@ Plugin pour N.I.N.A. **3.2** : les cibles enregistrées sur [planetarium.konzy.s
 
 1. Dans N.I.N.A. : **Options > General > Plugin Repositories**, ajouter cette adresse (sans `/` à la fin) :
 
-   `https://planetarium.konzy.space/nina`
+   `https://raw.githubusercontent.com/konzy2/planetarium-nina/main`
 2. Onglet **Plugins** : chercher **Planetarium** parmi les plugins disponibles, l'installer, puis relancer N.I.N.A.
 3. Onglet **Imaging** : activer le panneau **Planetarium** (boutons en haut à droite).
 4. **Se connecter**, vérifier que le code est le même dans le navigateur, puis **Autoriser**.
@@ -39,11 +39,11 @@ en chargeant l'image.
 
 ```bash
 dotnet test tests   # sans N.I.N.A. ni Windows
-./pack.sh           # compile et crée dist/nina
+./pack.sh           # compile et met à jour plugins/
 ```
 
 Publier une version : augmenter `AssemblyVersion` et `AssemblyFileVersion` dans `src/AssemblyInfo.cs`, puis
-`./pack.sh <dossier>` : il contient la fiche et le zip à servir à l'adresse du dépôt de plugins.
+`./pack.sh`, puis commit et push : N.I.N.A. lit directement le dossier `plugins/` de la branche `main`.
 
 ## Licence
 

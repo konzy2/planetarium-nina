@@ -1,0 +1,3 @@
+* text=auto
+plugins/* -text
+*.zip binary

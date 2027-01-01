@@ -1,0 +1,42 @@
+[
+  {
+    "Name": "Planetarium",
+    "Identifier": "7c0b6f0e-3a55-4d0e-9f1b-5a7d2f6c41e8",
+    "Version": {
+      "Major": "1",
+      "Minor": "0",
+      "Patch": "1",
+      "Build": "0"
+    },
+    "Author": "konzy",
+    "Homepage": "https://planetarium.konzy.space",
+    "Repository": "https://github.com/konzy2/planetarium-nina",
+    "License": "MPL-2.0",
+    "LicenseURL": "https://www.mozilla.org/en-US/MPL/2.0/",
+    "ChangelogURL": "https://github.com/konzy2/planetarium-nina/commits/main",
+    "Tags": [
+      "Planetarium",
+      "Cibles",
+      "Cadrage"
+    ],
+    "MinimumApplicationVersion": {
+      "Major": "3",
+      "Minor": "2",
+      "Patch": "0",
+      "Build": "0"
+    },
+    "Descriptions": {
+      "ShortDescription": "Tes cibles du Planetarium dans N.I.N.A., avec leurs coordonnées et leur rotation.",
+      "LongDescription": "Ajoute un panneau « Planetarium » dans l'onglet Imaging : tes cibles enregistrées sur planetarium.konzy.space, à envoyer dans l'assistant de cadrage en un clic.",
+      "FeaturedImageURL": "",
+      "ScreenshotURL": "",
+      "AltScreenshotURL": ""
+    },
+    "Installer": {
+      "URL": "https://raw.githubusercontent.com/konzy2/planetarium-nina/main/plugins/Planetarium-1.0.1.zip",
+      "Type": "ARCHIVE",
+      "Checksum": "d5d38c4eb3ba803b1ac28a59b30a3d94846b67c5039143692c29ee8b40c55fca",
+      "ChecksumType": "SHA256"
+    }
+  }
+]

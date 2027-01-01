@@ -1,29 +1,27 @@
 #!/usr/bin/env bash
-# Compile le plugin et prépare le dépôt lu par N.I.N.A. :
-#   <dossier>/plugins/manifests          fiche du plugin (liste JSON)
-#   <dossier>/Planetarium-<version>.zip  la DLL
-#
-# Usage : ./pack.sh              → dist/nina
-#         ./pack.sh <dossier>    → dossier servi par le site
+# Compile le plugin et met à jour le dépôt lu par N.I.N.A., dans plugins/ :
+#   plugins/manifests                  fiche du plugin (liste JSON)
+#   plugins/Planetarium-<version>.zip  la DLL
+# Un push sur main suffit ensuite à publier.
 #
 # Avant chaque publication : augmenter AssemblyVersion et AssemblyFileVersion dans src/AssemblyInfo.cs,
 # sinon N.I.N.A. ne propose pas la mise à jour. Demande le SDK .NET 8 et Python 3.
 set -euo pipefail
 cd "$(dirname "$0")"
 dotnet build src -c Release
-python3 - "${1:-dist/nina}" <<'PY'
-import hashlib, json, pathlib, re, sys, zipfile
-URL = 'https://planetarium.konzy.space/nina'
+python3 - <<'PY'
+import hashlib, json, pathlib, re, zipfile
+URL = 'https://raw.githubusercontent.com/konzy2/planetarium-nina/main/plugins'
 info = pathlib.Path('src/AssemblyInfo.cs').read_text(encoding='utf-8')
 def attr(name): return re.search(rf'assembly: {name}\("([^"]*)"\)', info)[1]
 def meta(key): return re.search(rf'AssemblyMetadata\("{key}", "([^"]*)"\)', info)[1]
 def version(text): return dict(zip(('Major', 'Minor', 'Patch', 'Build'), text.split('.')))
 
-out = pathlib.Path(sys.argv[1])
-(out / 'plugins').mkdir(parents=True, exist_ok=True)
+out = pathlib.Path('plugins')
+out.mkdir(exist_ok=True)
 number = attr('AssemblyFileVersion')
 name = f"Planetarium-{number.rsplit('.', 1)[0]}.zip"
-manifest_file = out / 'plugins' / 'manifests'
+manifest_file = out / 'manifests'
 
 # Une seule DLL : tout le reste est déjà fourni par N.I.N.A. Date fixe : même code, même zip.
 entry = zipfile.ZipInfo('Planetarium.Nina.dll', (2027, 1, 1, 0, 0, 0))
