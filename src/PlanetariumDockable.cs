@@ -35,7 +35,7 @@ namespace Planetarium.Nina {
         private readonly IFramingAssistantVM framing;
         private readonly PlanetariumClient client;
         private readonly LocalStore store;
-        private readonly Timer timer;
+        private readonly Timer timer, clockTimer;
 
         private string? token;
         private TargetList? targets;
@@ -44,7 +44,10 @@ namespace Planetarium.Nina {
 
         [ImportingConstructor]
         public PlanetariumDockable(IProfileService profileService, IApplicationMediator application, IFramingAssistantVM framing)
-            : this(profileService, application, framing, new PlanetariumClient(Site), DefaultStore()) { }
+            : this(profileService, application, framing, new PlanetariumClient(Site), DefaultStore()) => Current = this;
+
+        /// <summary>Panneau créé par N.I.N.A., réutilisé par la page du plugin.</summary>
+        internal static PlanetariumDockable? Current { get; private set; }
 
         public PlanetariumDockable(IProfileService profileService, IApplicationMediator application, IFramingAssistantVM framing,
             PlanetariumClient client, LocalStore store) : base(profileService) {
@@ -65,6 +68,7 @@ namespace Planetarium.Nina {
                 IsConnected = true;
                 Rebuild();
             }
+            clockTimer = new Timer(_ => Tick(), null, TimeSpan.Zero, TimeSpan.FromMinutes(1));
             timer = new Timer(_ => _ = RefreshAsync(), null, TimeSpan.Zero, RefreshEvery);
         }
 
@@ -76,15 +80,44 @@ namespace Planetarium.Nina {
         [ObservableProperty] private string userCode = "";
         [ObservableProperty] private string pairingAddress = "";
         [ObservableProperty] private string status = "";
+        [ObservableProperty] private string account = "";
         [ObservableProperty] private string emptyText = "";
         [ObservableProperty] private IReadOnlyList<TargetGroup> groups = Array.Empty<TargetGroup>();
         [ObservableProperty] private string filter = "";
         [ObservableProperty] private bool showHidden;
 
+        /// <summary>Pour les courbes d'altitude : nuit vue du lieu du profil, et heure actuelle (UTC).</summary>
+        [ObservableProperty] private Night? night;
+        [ObservableProperty] private DateTime clock;
+
+        private object? nightKey;
+
+        // Chaque minute : l'heure avance ; nouvelle nuit, nouveau lieu ou nouvel horizon si le profil a changé.
+        private void Tick() {
+            try {
+                var now = DateTime.UtcNow;
+                var site = profileService.ActiveProfile.AstrometrySettings;
+                var horizon = site.Horizon;
+                var n = Night.At(now, site.Latitude, site.Longitude, horizon == null ? null : az => horizon.GetAltitude(az));
+                var key = (site.Latitude, site.Longitude, horizon, n.Start);
+                if (!key.Equals(nightKey)) {
+                    nightKey = key;
+                    Night = n;
+                }
+                Clock = now;
+            } catch (Exception e) {
+                Logger.Debug($"Planetarium : courbes d'altitude indisponibles ({e.Message})");
+            }
+        }
+
         partial void OnFilterChanged(string value) => Rebuild();
         partial void OnShowHiddenChanged(bool value) => Rebuild();
 
+        /// <summary>Nom de ce PC dans « Appareils reliés ».</summary>
+        public string DeviceName { get; } = $"N.I.N.A. ({Environment.MachineName})";
+
         private void Rebuild() {
+            Account = targets?.User ?? "";
             var all = targets?.Targets ?? new List<SavedTarget>();
             Groups = TargetFormat.Group(all, Filter, ShowHidden);
             EmptyText = Groups.Count > 0 || targets == null ? ""
@@ -104,7 +137,7 @@ namespace Planetarium.Nina {
             Status = "Connexion au site…";
             using var cts = pairing = new CancellationTokenSource();
             try {
-                var p = await client.StartPairingAsync($"N.I.N.A. ({Environment.MachineName})", cts.Token);
+                var p = await client.StartPairingAsync(DeviceName, cts.Token);
                 var page = new Uri(Site, p.Path);
                 UserCode = p.UserCode;
                 PairingAddress = page.ToString();
@@ -140,6 +173,9 @@ namespace Planetarium.Nina {
         }
 
         [RelayCommand]
+        private void OpenDevicesPage() => OpenBrowser(new Uri(Site, "/manage.html#appareils"));
+
+        [RelayCommand]
         private async Task Disconnect() {
             var old = token;
             Forget("");
@@ -167,7 +203,7 @@ namespace Planetarium.Nina {
                 Process.Start(new ProcessStartInfo(page.ToString()) { UseShellExecute = true })?.Dispose();
             } catch (Exception e) {
                 Logger.Warning($"Planetarium : navigateur non ouvert ({e.Message})");
-                Status = "Ouvre l'adresse ci-dessous dans un navigateur.";
+                Status = $"Navigateur introuvable. Ouvre {page}";
             }
         }
 

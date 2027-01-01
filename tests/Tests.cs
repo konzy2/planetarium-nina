@@ -135,3 +135,50 @@ public class ClientTests {
         await Assert.ThrowsAsync<AccessRevokedException>(() => c.GetTargetsAsync(token, default));
     }
 }
+
+public class NightTests {
+    private static DateTime Utc(int y, int mo, int d, int h, int mi) => new(y, mo, d, h, mi, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void SameAltitudeAsTheSite() { // M 31 depuis Nantes, valeurs relevées dans le planétarium
+        var (alt, az) = SkyMath.Horizontal(10.6847, 41.26875, 47.2, -1.55, Utc(2027, 1, 1, 16, 27));
+        Assert.InRange(alt, 71.1, 72.1);
+        Assert.InRange(az, 98.9, 100.9);
+    }
+
+    [Theory]
+    [InlineData(2027, 1, 1, 22, 1)]  // en pleine nuit
+    [InlineData(2027, 1, 2, 3, 1)]   // après minuit : toujours la même nuit
+    [InlineData(2027, 1, 1, 14, 1)]  // après-midi : la nuit qui vient
+    [InlineData(2027, 1, 1, 9, 1)]   // matin, Soleil levé : la nuit qui vient
+    [InlineData(2027, 1, 1, 5, 31)]  // avant l'aube : la nuit qui finit
+    public void NightInNantes(int y, int mo, int d, int h, int startDay) {
+        var n = Night.At(Utc(y, mo, d, h, 0), 47.2, -1.55, null);
+        Assert.Equal(startDay, n.Start.Day);
+        Assert.InRange(n.Start.TimeOfDay.TotalHours, 16.2, 16.6);  // coucher vers 17 h 25, heure de Paris
+        Assert.InRange(n.End.TimeOfDay.TotalHours, 7.7, 8.1);      // lever vers 8 h 50
+        Assert.InRange((n.Dark!.Value.To - n.Dark.Value.From).TotalHours, 11, 12.5);
+    }
+
+    [Fact]
+    public void OtherPlaces() {
+        // Texas : la nuit chevauche deux jours UTC.
+        var t = Night.At(Utc(2027, 1, 1, 9, 0), 31.547, -99.38, null);
+        Assert.InRange(t.Start, Utc(2026, 12, 31, 23, 20), Utc(2027, 1, 1, 0, 0));
+        Assert.True(t.End > Utc(2027, 1, 1, 13, 0));
+        // Jour polaire : 24 h affichées, pas de nuit noire. Été à Nantes : nuit sans noir complet très courte ou absente.
+        var p = Night.At(Utc(2027, 6, 21, 12, 0), 78, 15, null);
+        Assert.Null(p.Dark);
+        Assert.Equal(24, (p.End - p.Start).TotalHours, 3);
+        // Australie : pas d'erreur, et une nuit d'hiver longue.
+        Assert.True((Night.At(Utc(2027, 6, 21, 12, 0), -33, 149, null) is var a ? a.End - a.Start : default).TotalHours > 13);
+    }
+
+    [Fact]
+    public void CurveFollowsHorizon() {
+        var c = Night.At(Utc(2027, 1, 1, 22, 0), 47.2, -1.55, az => az < 180 ? 10 : 25).Curve(10.6847, 41.269);
+        Assert.Equal(97, c.Count);
+        Assert.Contains(c, p => p.Horizon == 25);
+        Assert.InRange(c.Max(p => p.Altitude), 83, 85);
+    }
+}

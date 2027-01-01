@@ -4,7 +4,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:Planetarium.Nina">
 
-    <!-- Couleurs de N.I.N.A. (DynamicResource) : le panneau suit le thème choisi, y compris le rouge de nuit. -->
+    <!-- Couleurs de N.I.N.A. (DynamicResource) : le panneau suit le thème choisi, y compris le rouge de nuit.
+         Texte : PrimaryBrush ou ButtonForegroundBrush seulement. SecondaryBrush est presque noir dans certains thèmes. -->
     <BooleanToVisibilityConverter x:Key="Planetarium_Visible" />
 
     <Style x:Key="Planetarium_Text" TargetType="TextBlock">
@@ -17,9 +18,52 @@
         <Setter Property="Margin" Value="10,5" />
     </Style>
 
-    <!-- Nom imposé par N.I.N.A. : type complet du panneau + _Dockable -->
-    <DataTemplate x:Key="Planetarium.Nina.PlanetariumDockable_Dockable" DataType="{x:Type local:PlanetariumDockable}">
+    <!-- Connexion par code : utilisé dans la liste et dans la configuration -->
+    <DataTemplate x:Key="Planetarium_Connect" DataType="{x:Type local:PlanetariumDockable}">
+        <StackPanel>
+            <StackPanel>
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsPairing}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <TextBlock Style="{StaticResource Planetarium_Text}" Text="Relie N.I.N.A. à ton compte pour retrouver tes cibles ici." />
+                <Button Margin="0,8,0,0" HorizontalAlignment="Left" Command="{Binding ConnectCommand}">
+                    <TextBlock Style="{StaticResource Planetarium_ButtonText}" Text="Se connecter" />
+                </Button>
+            </StackPanel>
+
+            <StackPanel Visibility="{Binding IsPairing, Converter={StaticResource Planetarium_Visible}}">
+                <TextBlock Style="{StaticResource Planetarium_Text}" Text="Vérifie que ce code est aussi affiché dans le navigateur, puis autorise :" />
+                <TextBlock Margin="0,8" HorizontalAlignment="Center" FontFamily="Consolas" FontSize="26" FontWeight="Bold"
+                           Foreground="{DynamicResource PrimaryBrush}" Text="{Binding UserCode}" />
+                <TextBlock Style="{StaticResource Planetarium_Text}" FontSize="11" Opacity="0.8"
+                           Text="Tu peux aussi ouvrir cette adresse sur ton téléphone ou ta tablette :" />
+                <TextBox Margin="0,4,0,0" IsReadOnly="True" TextWrapping="Wrap" Text="{Binding PairingAddress, Mode=OneWay}" />
+                <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
+                    <Button Command="{Binding OpenPairingPageCommand}">
+                        <TextBlock Style="{StaticResource Planetarium_ButtonText}" Text="Rouvrir la page" />
+                    </Button>
+                    <Button Margin="6,0,0,0" Command="{Binding CancelConnectCommand}">
+                        <TextBlock Style="{StaticResource Planetarium_ButtonText}" Text="Annuler" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Connexion et liste : utilisé dans le panneau de l'onglet Imaging et dans la page du plugin -->
+    <DataTemplate x:Key="Planetarium_Panel" DataType="{x:Type local:PlanetariumDockable}">
         <Grid Margin="5">
+            <!-- Largeur limitée : le bouton reste près du nom dans un grand panneau. -->
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="720" />
+            </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -27,9 +71,9 @@
             </Grid.RowDefinitions>
 
             <!-- Pas connecté -->
-            <StackPanel Grid.Row="0">
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
+            <ContentControl Grid.Row="0" Content="{Binding}" ContentTemplate="{StaticResource Planetarium_Connect}" Focusable="False">
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl">
                         <Setter Property="Visibility" Value="Visible" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsConnected}" Value="True">
@@ -37,41 +81,8 @@
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
-                </StackPanel.Style>
-                <StackPanel>
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Setter Property="Visibility" Value="Visible" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsPairing}" Value="True">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
-                    <TextBlock Style="{StaticResource Planetarium_Text}" Text="Relie N.I.N.A. à ton compte pour retrouver tes cibles ici." />
-                    <Button Margin="0,8,0,0" HorizontalAlignment="Left" Command="{Binding ConnectCommand}">
-                        <TextBlock Style="{StaticResource Planetarium_ButtonText}" Text="Se connecter" />
-                    </Button>
-                </StackPanel>
-
-                <StackPanel Visibility="{Binding IsPairing, Converter={StaticResource Planetarium_Visible}}">
-                    <TextBlock Style="{StaticResource Planetarium_Text}" Text="Vérifie que ce code est aussi affiché dans le navigateur, puis autorise :" />
-                    <TextBlock Margin="0,8" HorizontalAlignment="Center" FontFamily="Consolas" FontSize="26" FontWeight="Bold"
-                               Foreground="{DynamicResource SecondaryBrush}" Text="{Binding UserCode}" />
-                    <TextBlock Style="{StaticResource Planetarium_Text}" FontSize="11" Opacity="0.8"
-                               Text="Tu peux aussi ouvrir cette adresse sur ton téléphone ou ta tablette :" />
-                    <TextBox Margin="0,4,0,0" IsReadOnly="True" TextWrapping="Wrap" Text="{Binding PairingAddress, Mode=OneWay}" />
-                    <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
-                        <Button Command="{Binding OpenPairingPageCommand}">
-                            <TextBlock Style="{StaticResource Planetarium_ButtonText}" Text="Rouvrir la page" />
-                        </Button>
-                        <Button Margin="6,0,0,0" Command="{Binding CancelConnectCommand}">
-                            <TextBlock Style="{StaticResource Planetarium_ButtonText}" Text="Annuler" />
-                        </Button>
-                    </StackPanel>
-                </StackPanel>
-            </StackPanel>
+                </ContentControl.Style>
+            </ContentControl>
 
             <!-- Connecté : recherche et liste -->
             <DockPanel Grid.Row="1" Visibility="{Binding IsConnected, Converter={StaticResource Planetarium_Visible}}">
@@ -79,8 +90,23 @@
                     <Button DockPanel.Dock="Right" Margin="6,0,0,0" Command="{Binding RefreshCommand}" ToolTip="Relire les cibles du site">
                         <TextBlock Style="{StaticResource Planetarium_ButtonText}" Text="Actualiser" />
                     </Button>
-                    <TextBox VerticalContentAlignment="Center" ToolTip="Rechercher par nom ou catégorie"
-                             Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" />
+                    <Grid>
+                        <TextBox VerticalContentAlignment="Center" ToolTip="Rechercher par nom ou catégorie"
+                                 Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Opacity="0.5" Text="Rechercher…">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Filter}" Value="">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
                 </DockPanel>
                 <StackPanel DockPanel.Dock="Top" Margin="0,6,0,2" Orientation="Horizontal">
                     <CheckBox VerticalAlignment="Center" IsChecked="{Binding ShowHidden}" />
@@ -93,7 +119,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type local:TargetGroup}">
                                 <StackPanel Margin="0,6,4,4">
-                                    <TextBlock FontWeight="Bold" Foreground="{DynamicResource SecondaryBrush}" Text="{Binding Name}" />
+                                    <TextBlock FontWeight="Bold" Foreground="{DynamicResource PrimaryBrush}" Text="{Binding Name}" />
                                     <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate DataType="{x:Type local:TargetRow}">
@@ -104,6 +130,11 @@
                                                                 ToolTip="Ouvrir dans l'assistant de cadrage, avec les coordonnées et la rotation">
                                                             <TextBlock Style="{StaticResource Planetarium_ButtonText}" Text="Cadrer" />
                                                         </Button>
+                                                        <local:AltitudeChart DockPanel.Dock="Right" Width="120" Height="34" Margin="0,0,10,0" VerticalAlignment="Center"
+                                                                             Target="{Binding Target}"
+                                                                             Night="{Binding DataContext.Night, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
+                                                                             Clock="{Binding DataContext.Clock, RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}}"
+                                                                             Line="{DynamicResource PrimaryBrush}" NowBrush="{DynamicResource NotificationWarningBrush}" />
                                                         <StackPanel Margin="0,0,6,0">
                                                             <TextBlock Foreground="{DynamicResource PrimaryBrush}" TextTrimming="CharacterEllipsis"
                                                                        Text="{Binding Target.Name}" ToolTip="{Binding Target.Name}" />
@@ -123,21 +154,77 @@
                 </ScrollViewer>
             </DockPanel>
 
-            <DockPanel Grid.Row="2" Margin="0,6,0,0">
-                <Button DockPanel.Dock="Right" Command="{Binding DisconnectCommand}" ToolTip="Oublier ce compte sur ce PC et supprimer sa clé"
-                        Visibility="{Binding IsConnected, Converter={StaticResource Planetarium_Visible}}">
-                    <TextBlock Style="{StaticResource Planetarium_ButtonText}" FontSize="11" Text="Déconnecter" />
-                </Button>
-                <TextBlock Style="{StaticResource Planetarium_Text}" VerticalAlignment="Center" FontSize="11" Opacity="0.8" Text="{Binding Status}" />
-            </DockPanel>
+            <TextBlock Grid.Row="2" Margin="0,6,0,0" Style="{StaticResource Planetarium_Text}" FontSize="11" Opacity="0.8" Text="{Binding Status}" />
         </Grid>
     </DataTemplate>
 
-    <!-- Page du plugin dans l'onglet Plugins : nom du plugin + _Options -->
+    <!-- Nom imposé par N.I.N.A. : type complet du panneau + _Dockable -->
+    <DataTemplate x:Key="Planetarium.Nina.PlanetariumDockable_Dockable" DataType="{x:Type local:PlanetariumDockable}">
+        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Planetarium_Panel}" Focusable="False"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    </DataTemplate>
+
+    <!-- Configuration : compte, et plus tard l'envoi de la position du télescope -->
+    <DataTemplate x:Key="Planetarium_Settings" DataType="{x:Type local:PlanetariumDockable}">
+        <Grid Margin="5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="720" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Style="{StaticResource Planetarium_Text}" FontWeight="Bold" Margin="0,4,0,6" Text="Compte" />
+
+                <StackPanel Visibility="{Binding IsConnected, Converter={StaticResource Planetarium_Visible}}">
+                    <TextBlock Style="{StaticResource Planetarium_Text}">
+                        <Run Text="Connecté :" /><Run Text=" " /><Run FontWeight="Bold" Text="{Binding Account, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource Planetarium_Text}" Margin="0,2,0,0" FontSize="11" Opacity="0.75">
+                        <Run Text="Ce PC s'appelle" /><Run Text=" « " /><Run Text="{Binding DeviceName, Mode=OneWay}" /><Run Text=" » " /><Run Text="dans la liste des appareils reliés du site." />
+                    </TextBlock>
+                    <StackPanel Margin="0,10,0,0" Orientation="Horizontal">
+                        <Button Command="{Binding OpenDevicesPageCommand}">
+                            <TextBlock Style="{StaticResource Planetarium_ButtonText}" Text="Voir mes appareils" />
+                        </Button>
+                        <Button Margin="6,0,0,0" Command="{Binding DisconnectCommand}" ToolTip="Oublier ce compte sur ce PC et supprimer sa clé">
+                            <TextBlock Style="{StaticResource Planetarium_ButtonText}" Text="Se déconnecter" />
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Planetarium_Connect}" Focusable="False">
+                    <ContentControl.Style>
+                        <Style TargetType="ContentControl">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsConnected}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ContentControl.Style>
+                </ContentControl>
+
+                <TextBlock Style="{StaticResource Planetarium_Text}" Margin="0,12,0,0" FontSize="11" Opacity="0.8" Text="{Binding Status}" />
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
+
+    <!-- Page du plugin dans l'onglet Plugins : nom du plugin + _Options. Hauteur limitée : la liste défile dans la page. -->
     <DataTemplate x:Key="Planetarium_Options">
-        <StackPanel Margin="5">
-            <TextBlock Style="{StaticResource Planetarium_Text}"
-                       Text="Aucun réglage ici : ouvre l'onglet Imaging et active le panneau « Planetarium » avec les boutons en haut à droite." />
-        </StackPanel>
+        <TabControl MaxHeight="640" DataContext="{Binding Panel}">
+            <TabItem>
+                <TabItem.Header>
+                    <TextBlock Margin="6,2" Foreground="{DynamicResource PrimaryBrush}" Text="Cibles" />
+                </TabItem.Header>
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Planetarium_Panel}" Focusable="False"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            </TabItem>
+            <TabItem>
+                <TabItem.Header>
+                    <TextBlock Margin="6,2" Foreground="{DynamicResource PrimaryBrush}" Text="Configuration" />
+                </TabItem.Header>
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Planetarium_Settings}" Focusable="False"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+            </TabItem>
+        </TabControl>
     </DataTemplate>
 </ResourceDictionary>

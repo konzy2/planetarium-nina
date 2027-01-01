@@ -4,8 +4,8 @@
     "Identifier": "7c0b6f0e-3a55-4d0e-9f1b-5a7d2f6c41e8",
     "Version": {
       "Major": "1",
-      "Minor": "0",
-      "Patch": "1",
+      "Minor": "1",
+      "Patch": "0",
       "Build": "0"
     },
     "Author": "konzy",
@@ -33,9 +33,9 @@
       "AltScreenshotURL": ""
     },
     "Installer": {
-      "URL": "https://raw.githubusercontent.com/konzy2/planetarium-nina/main/plugins/Planetarium-1.0.1.zip",
+      "URL": "https://raw.githubusercontent.com/konzy2/planetarium-nina/main/plugins/Planetarium-1.1.0.zip",
       "Type": "ARCHIVE",
-      "Checksum": "d5d38c4eb3ba803b1ac28a59b30a3d94846b67c5039143692c29ee8b40c55fca",
+      "Checksum": "0a97adceec730346836362c4798bc2abbc0c9e3e9b2b103219a80b998df1d974",
       "ChecksumType": "SHA256"
     }
   }

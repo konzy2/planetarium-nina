@@ -9,8 +9,11 @@ Plugin pour N.I.N.A. **3.2** : les cibles enregistrées sur [planetarium.konzy.s
 
    `https://raw.githubusercontent.com/konzy2/planetarium-nina/main`
 2. Onglet **Plugins** : chercher **Planetarium** parmi les plugins disponibles, l'installer, puis relancer N.I.N.A.
-3. Onglet **Imaging** : activer le panneau **Planetarium** (boutons en haut à droite).
-4. **Se connecter**, vérifier que le code est le même dans le navigateur, puis **Autoriser**.
+3. Ouvrir la page du plugin (onglet **Plugins** > **Planetarium**) et **Se connecter** : vérifier que le code est le même
+   dans le navigateur, puis **Autoriser**.
+
+La page du plugin a deux onglets : **Cibles** et **Configuration** (compte, déconnexion). La liste existe aussi en panneau
+dans l'onglet **Imaging**, à activer avec les boutons en haut à droite.
 
 Les nouvelles versions apparaissent ensuite dans l'onglet **Plugins**.
 
@@ -19,6 +22,8 @@ Il faut un compte sur le site (connexion Discord).
 ## Utiliser
 
 - **Cadrer** ouvre l'assistant de cadrage sur la cible. Ajouter ensuite à la séquence avec le bouton de N.I.N.A.
+- La petite courbe montre l'altitude de la cible du coucher au lever du Soleil, avec le lieu et l'horizon du profil N.I.N.A. :
+  nuit astronomique en fond, repère à 30°, heure actuelle en trait vertical. Détails en passant la souris dessus.
 - Une cible sans rotation garde le dernier angle utilisé dans le cadrage.
 - La liste est relue toutes les 5 minutes. Sans Internet, la dernière reste disponible.
 
