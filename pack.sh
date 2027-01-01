@@ -3,8 +3,8 @@
 #   <dossier>/plugins/manifests          fiche du plugin (liste JSON)
 #   <dossier>/Planetarium-<version>.zip  la DLL
 #
-# Usage : ./pack.sh                                  → dist/nina
-#         ./pack.sh ../planetarium/public/nina       → publié avec le site (commit et push dans ce dépôt)
+# Usage : ./pack.sh              → dist/nina
+#         ./pack.sh <dossier>    → dossier servi par le site
 #
 # Avant chaque publication : augmenter AssemblyVersion et AssemblyFileVersion dans src/AssemblyInfo.cs,
 # sinon N.I.N.A. ne propose pas la mise à jour. Demande le SDK .NET 8 et Python 3.
@@ -36,7 +36,7 @@ with zipfile.ZipFile(out / name, 'w') as z:
 manifest = {
     'Name': attr('AssemblyTitle'), 'Identifier': attr('Guid'), 'Version': version(number),
     'Author': attr('AssemblyCompany'), 'Homepage': meta('Homepage'), 'Repository': meta('Repository'),
-    'License': meta('License'), 'LicenseURL': meta('Homepage'), 'ChangelogURL': meta('Homepage'),
+    'License': meta('License'), 'LicenseURL': meta('LicenseURL'), 'ChangelogURL': meta('Repository') + '/commits/main',
     'Tags': meta('Tags').split(','), 'MinimumApplicationVersion': version(meta('MinimumApplicationVersion')),
     'Descriptions': {'ShortDescription': attr('AssemblyDescription'), 'LongDescription': meta('LongDescription'),
                      'FeaturedImageURL': '', 'ScreenshotURL': '', 'AltScreenshotURL': ''},

@@ -1,6 +1,6 @@
 # Planetarium pour N.I.N.A.
 
-Plugin privé pour N.I.N.A. **3.2** : les cibles enregistrées sur [planetarium.konzy.space](https://planetarium.konzy.space),
+Plugin pour N.I.N.A. **3.2** : les cibles enregistrées sur [planetarium.konzy.space](https://planetarium.konzy.space),
 à envoyer dans l'assistant de cadrage avec leurs coordonnées et leur rotation.
 
 ## Installer
@@ -14,8 +14,7 @@ Plugin privé pour N.I.N.A. **3.2** : les cibles enregistrées sur [planetarium.
 
 Les nouvelles versions apparaissent ensuite dans l'onglet **Plugins**.
 
-L'adresse est celle du site, pas de ce dépôt : N.I.N.A. lit les dépôts de plugins sans s'identifier, il ne peut donc pas
-ouvrir un dépôt GitHub privé. Le code reste privé ; seule la DLL compilée est téléchargeable. Elle ne contient aucune clé.
+Il faut un compte sur le site (connexion Discord).
 
 ## Utiliser
 
@@ -44,9 +43,8 @@ dotnet test tests   # sans N.I.N.A. ni Windows
 ```
 
 Publier une version : augmenter `AssemblyVersion` et `AssemblyFileVersion` dans `src/AssemblyInfo.cs`, puis
+`./pack.sh <dossier>` : il contient la fiche et le zip à servir à l'adresse du dépôt de plugins.
 
-```bash
-./pack.sh ../planetarium/public/nina   # puis commit et push dans le dépôt planetarium
-```
+## Licence
 
-Le côté serveur est dans le dépôt `planetarium` : `src/devices.js`, `public/connect.html`, `migrations/012_devices.sql`.
+[Mozilla Public License 2.0](LICENSE), comme N.I.N.A. Projet indépendant, non affilié à l'équipe de N.I.N.A.
