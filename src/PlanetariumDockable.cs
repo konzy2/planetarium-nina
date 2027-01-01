@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.Composition;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using NINA.Astrometry;
+using NINA.Core.Enum;
+using NINA.Core.Utility;
+using NINA.Core.Utility.Notification;
+using NINA.Equipment.Interfaces.ViewModel;
+using NINA.Profile.Interfaces;
+using NINA.WPF.Base.Interfaces.Mediator;
+using NINA.WPF.Base.Interfaces.ViewModel;
+using NINA.WPF.Base.ViewModel;
+
+namespace Planetarium.Nina {
+
+    /// <summary>
+    /// Panneau « Planetarium » de l'onglet Imaging : connexion par code, liste des cibles, envoi au cadrage.
+    /// Ne pilote aucun matériel. Une panne de réseau n'affiche qu'un message dans le panneau.
+    /// </summary>
+    [Export(typeof(IDockableVM))]
+    public partial class PlanetariumDockable : DockableVM {
+        private static readonly Uri Site = new("https://planetarium.konzy.space");
+        private static readonly TimeSpan RefreshEvery = TimeSpan.FromMinutes(5);
+
+        private readonly IApplicationMediator application;
+        private readonly IFramingAssistantVM framing;
+        private readonly PlanetariumClient client;
+        private readonly LocalStore store;
+        private readonly Timer timer;
+
+        private string? token;
+        private TargetList? targets;
+        private CancellationTokenSource? pairing;
+        private int refreshing; // 1 : lecture en cours (une seule à la fois)
+
+        [ImportingConstructor]
+        public PlanetariumDockable(IProfileService profileService, IApplicationMediator application, IFramingAssistantVM framing)
+            : this(profileService, application, framing, new PlanetariumClient(Site), DefaultStore()) { }
+
+        public PlanetariumDockable(IProfileService profileService, IApplicationMediator application, IFramingAssistantVM framing,
+            PlanetariumClient client, LocalStore store) : base(profileService) {
+            this.application = application;
+            this.framing = framing;
+            this.client = client;
+            this.store = store;
+            Title = "Planetarium";
+            ImageGeometry = Icon();
+
+            token = store.ReadToken();
+            if (token != null) {
+                // Dernière liste connue tout de suite, puis la version du site.
+                if (store.ReadTargets() is { } saved) {
+                    targets = saved.List;
+                    Status = $"Liste du {saved.SavedAt:g}";
+                }
+                IsConnected = true;
+                Rebuild();
+            }
+            timer = new Timer(_ => _ = RefreshAsync(), null, TimeSpan.Zero, RefreshEvery);
+        }
+
+        // Onglet Info (et non Outils) du panneau Imaging.
+        public override bool IsTool => false;
+
+        [ObservableProperty] private bool isConnected;
+        [ObservableProperty] private bool isPairing;
+        [ObservableProperty] private string userCode = "";
+        [ObservableProperty] private string pairingAddress = "";
+        [ObservableProperty] private string status = "";
+        [ObservableProperty] private string emptyText = "";
+        [ObservableProperty] private IReadOnlyList<TargetGroup> groups = Array.Empty<TargetGroup>();
+        [ObservableProperty] private string filter = "";
+        [ObservableProperty] private bool showHidden;
+
+        partial void OnFilterChanged(string value) => Rebuild();
+        partial void OnShowHiddenChanged(bool value) => Rebuild();
+
+        private void Rebuild() {
+            var all = targets?.Targets ?? new List<SavedTarget>();
+            Groups = TargetFormat.Group(all, Filter, ShowHidden);
+            EmptyText = Groups.Count > 0 || targets == null ? ""
+                : all.Count == 0 ? "Aucune cible enregistrée sur le site."
+                : Filter.Trim().Length > 0 ? "Aucune cible ne correspond."
+                : "Toutes tes catégories sont masquées.";
+        }
+
+        // ---------- Connexion ----------
+
+        [RelayCommand]
+        private async Task Connect() {
+            if (IsPairing || IsConnected) return;
+            IsPairing = true;
+            UserCode = "";
+            PairingAddress = "";
+            Status = "Connexion au site…";
+            using var cts = pairing = new CancellationTokenSource();
+            try {
+                var p = await client.StartPairingAsync($"N.I.N.A. ({Environment.MachineName})", cts.Token);
+                var page = new Uri(Site, p.Path);
+                UserCode = p.UserCode;
+                PairingAddress = page.ToString();
+                Status = "En attente de ton accord dans le navigateur…";
+                OpenBrowser(page);
+                var r = await client.WaitForApprovalAsync(p, cts.Token);
+                if (r.State == PairingState.Accepted) {
+                    store.SaveToken(r.Token!);
+                    token = r.Token;
+                    IsConnected = true;
+                    Status = "Connecté, lecture des cibles…";
+                    await RefreshAsync();
+                } else {
+                    Status = r.State == PairingState.Denied ? "Demande refusée." : "Le code a expiré, recommence.";
+                }
+            } catch (OperationCanceledException) when (cts.IsCancellationRequested) {
+                Status = "";
+            } catch (Exception e) {
+                Logger.Error("Planetarium : connexion impossible", e);
+                Status = PlanetariumClient.IsNetworkError(e, cts.Token) ? "Site injoignable, réessaie." : $"Connexion impossible : {e.Message}";
+            } finally {
+                pairing = null;
+                IsPairing = false;
+            }
+        }
+
+        [RelayCommand]
+        private void CancelConnect() => pairing?.Cancel();
+
+        [RelayCommand]
+        private void OpenPairingPage() {
+            if (Uri.TryCreate(PairingAddress, UriKind.Absolute, out var page)) OpenBrowser(page);
+        }
+
+        [RelayCommand]
+        private async Task Disconnect() {
+            var old = token;
+            Forget("");
+            if (old == null) return;
+            try {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                await client.RevokeAsync(old, cts.Token);
+            } catch (Exception e) {
+                Logger.Warning($"Planetarium : clé non supprimée du site ({e.Message})");
+                Status = "Déconnecté ici. Site injoignable : retire aussi l'appareil depuis le site.";
+            }
+        }
+
+        private void Forget(string message) {
+            token = null;
+            targets = null;
+            store.Clear();
+            IsConnected = false;
+            Status = message;
+            Rebuild();
+        }
+
+        private void OpenBrowser(Uri page) {
+            try {
+                Process.Start(new ProcessStartInfo(page.ToString()) { UseShellExecute = true })?.Dispose();
+            } catch (Exception e) {
+                Logger.Warning($"Planetarium : navigateur non ouvert ({e.Message})");
+                Status = "Ouvre l'adresse ci-dessous dans un navigateur.";
+            }
+        }
+
+        // ---------- Cibles ----------
+
+        [RelayCommand]
+        private Task Refresh() => RefreshAsync();
+
+        private async Task RefreshAsync() {
+            var key = token;
+            if (key == null || Interlocked.Exchange(ref refreshing, 1) == 1) return;
+            try {
+                var list = await client.GetTargetsAsync(key, CancellationToken.None);
+                if (key != token) return; // déconnecté entre-temps
+                targets = list;
+                store.SaveTargets(list);
+                Rebuild();
+                Status = $"{list.User} · à jour à {DateTime.Now:t}";
+            } catch (AccessRevokedException) {
+                if (key == token) Forget("Accès retiré depuis le site : reconnecte-toi.");
+            } catch (Exception e) {
+                // Pas de notification : la séquence en cours ne doit pas être dérangée.
+                Logger.Debug($"Planetarium : lecture impossible ({e.Message})");
+                if (key == token) Status = targets == null ? "Site injoignable." : "Site injoignable : dernière liste reçue.";
+            } finally {
+                Interlocked.Exchange(ref refreshing, 0);
+            }
+        }
+
+        /// <summary>Même chemin que le bouton de l'atlas de N.I.N.A. : l'angle voyage avec la cible, avant le chargement de l'image.</summary>
+        [RelayCommand]
+        private async Task SendToFraming(TargetRow? row) {
+            if (row == null) return;
+            try {
+                var profile = profileService.ActiveProfile;
+                application.ChangeTab(ApplicationTab.FRAMINGASSISTANT);
+                await framing.SetCoordinates(ToDeepSkyObject(row.Target, profile.AstrometrySettings.Horizon,
+                    profile.FramingAssistantSettings.LastRotationAngle));
+            } catch (Exception e) {
+                Logger.Error($"Planetarium : envoi de « {row.Target.Name} » au cadrage", e);
+                Notification.ShowError($"Planetarium : impossible d'envoyer « {row.Target.Name} » au cadrage.");
+            }
+        }
+
+        /// <summary>lastRectangleAngle : dernier angle du cadrage (sens inverse), gardé si la cible n'a pas de rotation.</summary>
+        internal static DeepSkyObject ToDeepSkyObject(SavedTarget t, NINA.Core.Model.CustomHorizon? horizon, double lastRectangleAngle) =>
+            new(t.Name, new Coordinates(Angle.ByDegree(t.RaDeg), Angle.ByDegree(t.DecDeg), Epoch.J2000), horizon) {
+                RotationPositionAngle = AstroUtil.EuclidianModulus(t.PositionAngle ?? 360 - lastRectangleAngle, 360),
+            };
+
+        private static LocalStore DefaultStore() => new(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NINA", "Planetarium"),
+            b => ProtectedData.Protect(b, null, DataProtectionScope.CurrentUser),
+            b => ProtectedData.Unprotect(b, null, DataProtectionScope.CurrentUser));
+
+        // Petite planète à anneau. Figée : le panneau peut être créé hors du fil de l'interface.
+        private static GeometryGroup Icon() {
+            var g = new GeometryGroup { FillRule = FillRule.Nonzero };
+            g.Children.Add(Geometry.Parse("M12,6 A6,6 0 1 1 11.99,6 Z"));
+            g.Children.Add(Geometry.Parse("M1,17 C0,14 4,11 6,10 L6,11 C4,12.5 2.5,14.5 3,15.5 C4,17.5 20,10 21,8 C21.5,7 20,6.7 18,7 L17.3,6.2 C20,5.3 23,5.5 23,7.5 C23,11.5 3,21 1,17 Z"));
+            g.Freeze();
+            return g;
+        }
+    }
+}
