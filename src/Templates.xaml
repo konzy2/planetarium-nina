@@ -188,6 +188,15 @@
                             <TextBlock Style="{StaticResource Planetarium_ButtonText}" Text="Se déconnecter" />
                         </Button>
                     </StackPanel>
+
+                    <TextBlock Style="{StaticResource Planetarium_Text}" FontWeight="Bold" Margin="0,18,0,6" Text="Télescope dans le planétarium" />
+                    <StackPanel Orientation="Horizontal">
+                        <CheckBox VerticalAlignment="Center" IsChecked="{Binding SendTelescope}" />
+                        <TextBlock Style="{StaticResource Planetarium_Text}" Margin="6,0,0,0" VerticalAlignment="Center" Text="Envoyer la position du télescope" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Planetarium_Text}" Margin="0,4,0,0" FontSize="11" Opacity="0.75" TextWrapping="Wrap"
+                               Text="Envoie où pointe la monture, l'angle et le champ de la caméra, la cible et le filtre en cours. Toi seul les vois sur le site, sans historique. Aucune commande n'est envoyée au matériel." />
+                    <TextBlock Style="{StaticResource Planetarium_Text}" Margin="0,4,0,0" FontSize="11" Opacity="0.9" Text="{Binding SendStatus}" />
                 </StackPanel>
 
                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Planetarium_Connect}" Focusable="False">

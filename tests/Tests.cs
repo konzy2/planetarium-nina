@@ -182,3 +182,43 @@ public class NightTests {
         Assert.InRange(c.Max(p => p.Altitude), 83, 85);
     }
 }
+
+public class TelescopeTests {
+    private static readonly TelescopeReport R = new(10.68471, 41.26875, "tracking", 350, "rotator", 1.9, 1.3, "M 31", "Ha");
+    private static bool Send(TelescopeReport now, double s = 2) => TelescopeReport.ShouldSend(R, now, TimeSpan.FromSeconds(s));
+
+    [Fact]
+    public void SendsOnlyWhenUseful() {
+        Assert.True(TelescopeReport.ShouldSend(null, R, TimeSpan.Zero));
+        Assert.False(Send(R));
+        Assert.True(Send(R, 30));                                       // signe de vie
+        Assert.False(Send(R with { Dec = R.Dec + 5.0 / 3600 }));       // dithering
+        Assert.True(Send(R with { Dec = R.Dec + 60.0 / 3600 }));
+        Assert.True(Send(R with { State = "slewing" }));
+        Assert.True(Send(R with { PositionAngle = null, AngleSource = null }));
+        Assert.True(Send(R with { Filter = "OIII" }));
+        // Passage par 0 h : 359,9999° et 0,0001° sont voisins.
+        Assert.False(TelescopeReport.ShouldSend(R with { Ra = 359.9999 }, R with { Ra = 0.0001 }, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public void Values() {
+        Assert.Equal(2.243, TelescopeReport.Field(6248, 3.76, 600)!.Value, 3); // APS-C, 600 mm
+        Assert.Null(TelescopeReport.Field(6248, 3.76, 0));
+        Assert.Null(TelescopeReport.Field(6248, double.NaN, 600));
+        Assert.Equal(350, TelescopeReport.Angle(-10));
+        Assert.Equal(0, TelescopeReport.Angle(359.9999));
+        Assert.Null(TelescopeReport.Angle(double.NaN));
+        Assert.Equal("slewing", TelescopeReport.StateOf(true, true, true));
+        Assert.Equal("parked", TelescopeReport.StateOf(true, false, false));
+        Assert.Null(TelescopeReport.Text("  ", 5));
+        Assert.Equal("abcde", TelescopeReport.Text("abcdefg", 5));
+    }
+
+    [Fact]
+    public void JsonUsesDotsAndNulls() {
+        var j = System.Text.Json.JsonSerializer.Serialize(R with { PositionAngle = null, AngleSource = null });
+        Assert.Contains("\"ra\":10.68471", j);
+        Assert.Contains("\"position_angle\":null", j);
+    }
+}

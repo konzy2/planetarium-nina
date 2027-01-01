@@ -12,7 +12,7 @@ Plugin pour N.I.N.A. **3.2** : les cibles enregistrées sur [planetarium.konzy.s
 3. Ouvrir la page du plugin (onglet **Plugins** > **Planetarium**) et **Se connecter** : vérifier que le code est le même
    dans le navigateur, puis **Autoriser**.
 
-La page du plugin a deux onglets : **Cibles** et **Configuration** (compte, déconnexion). La liste existe aussi en panneau
+La page du plugin a deux onglets : **Cibles** et **Configuration** (compte, déconnexion, envoi de la position du télescope). La liste existe aussi en panneau
 dans l'onglet **Imaging**, à activer avec les boutons en haut à droite.
 
 Les nouvelles versions apparaissent ensuite dans l'onglet **Plugins**.
@@ -26,6 +26,16 @@ Il faut un compte sur le site (connexion Discord).
   nuit astronomique en fond, repère à 30°, heure actuelle en trait vertical. Détails en passant la souris dessus.
 - Une cible sans rotation garde le dernier angle utilisé dans le cadrage.
 - La liste est relue toutes les 5 minutes. Sans Internet, la dernière reste disponible.
+
+## Télescope dans le planétarium
+
+Page du plugin > **Configuration** > **Envoyer la position du télescope** (désactivé par défaut). Le site montre alors en direct
+où pointe la monture, avec le champ de la caméra, l'angle, la cible et le filtre en cours. Visible par toi seul, sans historique.
+
+- Lecture seule : le plugin n'envoie aucune commande au matériel et n'agit pas sur la séquence.
+- Angle : celui du rotateur s'il a été synchronisé par une résolution d'image, sinon celui prévu pour la cible de la séquence.
+  Sans l'un ni l'autre, le site montre un cercle au lieu d'un cadre.
+- La position disparaît du site quand la monture est déconnectée, l'option désactivée ou N.I.N.A. fermé.
 
 ## Angles
 

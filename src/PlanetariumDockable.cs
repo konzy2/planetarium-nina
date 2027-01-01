@@ -14,8 +14,10 @@ using NINA.Astrometry;
 using NINA.Core.Enum;
 using NINA.Core.Utility;
 using NINA.Core.Utility.Notification;
+using NINA.Equipment.Interfaces.Mediator;
 using NINA.Equipment.Interfaces.ViewModel;
 using NINA.Profile.Interfaces;
+using NINA.Sequencer.Interfaces.Mediator;
 using NINA.WPF.Base.Interfaces.Mediator;
 using NINA.WPF.Base.Interfaces.ViewModel;
 using NINA.WPF.Base.ViewModel;
@@ -24,7 +26,7 @@ namespace Planetarium.Nina {
 
     /// <summary>
     /// Panneau « Planetarium » de l'onglet Imaging : connexion par code, liste des cibles, envoi au cadrage.
-    /// Ne pilote aucun matériel. Une panne de réseau n'affiche qu'un message dans le panneau.
+    /// Ne pilote aucun matériel (position du télescope : voir TelescopeSender, lecture seule). Une panne de réseau n'affiche qu'un message dans le panneau.
     /// </summary>
     [Export(typeof(IDockableVM))]
     public partial class PlanetariumDockable : DockableVM {
@@ -36,6 +38,7 @@ namespace Planetarium.Nina {
         private readonly PlanetariumClient client;
         private readonly LocalStore store;
         private readonly Timer timer, clockTimer;
+        private readonly TelescopeSender sender;
 
         private string? token;
         private TargetList? targets;
@@ -43,14 +46,16 @@ namespace Planetarium.Nina {
         private int refreshing; // 1 : lecture en cours (une seule à la fois)
 
         [ImportingConstructor]
-        public PlanetariumDockable(IProfileService profileService, IApplicationMediator application, IFramingAssistantVM framing)
-            : this(profileService, application, framing, new PlanetariumClient(Site), DefaultStore()) => Current = this;
+        public PlanetariumDockable(IProfileService profileService, IApplicationMediator application, IFramingAssistantVM framing,
+            ITelescopeMediator telescope, IRotatorMediator rotator, ICameraMediator camera, IFilterWheelMediator filterWheel, ISequenceMediator sequence)
+            : this(profileService, application, framing, new Equipment(telescope, rotator, camera, filterWheel, sequence),
+                new PlanetariumClient(Site), DefaultStore()) => Current = this;
 
         /// <summary>Panneau créé par N.I.N.A., réutilisé par la page du plugin.</summary>
         internal static PlanetariumDockable? Current { get; private set; }
 
         public PlanetariumDockable(IProfileService profileService, IApplicationMediator application, IFramingAssistantVM framing,
-            PlanetariumClient client, LocalStore store) : base(profileService) {
+            Equipment equipment, PlanetariumClient client, LocalStore store) : base(profileService) {
             this.application = application;
             this.framing = framing;
             this.client = client;
@@ -66,11 +71,16 @@ namespace Planetarium.Nina {
                     Status = $"Liste du {saved.SavedAt:g}";
                 }
                 IsConnected = true;
+                sendTelescope = store.SendTelescope;
                 Rebuild();
             }
+            sender = new TelescopeSender(profileService, equipment, client, () => SendTelescope ? token : null,
+                s => SendStatus = s, key => { if (key == token) Forget(AccessRemoved); });
             clockTimer = new Timer(_ => Tick(), null, TimeSpan.Zero, TimeSpan.FromMinutes(1));
             timer = new Timer(_ => _ = RefreshAsync(), null, TimeSpan.Zero, RefreshEvery);
         }
+
+        private const string AccessRemoved = "Accès retiré depuis le site : reconnecte-toi.";
 
         // Onglet Info (et non Outils) du panneau Imaging.
         public override bool IsTool => false;
@@ -85,6 +95,10 @@ namespace Planetarium.Nina {
         [ObservableProperty] private IReadOnlyList<TargetGroup> groups = Array.Empty<TargetGroup>();
         [ObservableProperty] private string filter = "";
         [ObservableProperty] private bool showHidden;
+
+        /// <summary>Position du télescope envoyée au site (désactivé par défaut).</summary>
+        [ObservableProperty] private bool sendTelescope;
+        [ObservableProperty] private string sendStatus = "";
 
         /// <summary>Pour les courbes d'altitude : nuit vue du lieu du profil, et heure actuelle (UTC).</summary>
         [ObservableProperty] private Night? night;
@@ -109,6 +123,14 @@ namespace Planetarium.Nina {
                 Logger.Debug($"Planetarium : courbes d'altitude indisponibles ({e.Message})");
             }
         }
+
+        partial void OnSendTelescopeChanged(bool value) {
+            if (IsConnected) store.SendTelescope = value;
+            SendStatus = value ? "En attente de la monture…" : "";
+        }
+
+        /// <summary>N.I.N.A. se ferme : le télescope disparaît du site.</summary>
+        internal Task StopAsync() => sender.StopAsync();
 
         partial void OnFilterChanged(string value) => Rebuild();
         partial void OnShowHiddenChanged(bool value) => Rebuild();
@@ -194,6 +216,7 @@ namespace Planetarium.Nina {
             targets = null;
             store.Clear();
             IsConnected = false;
+            SendTelescope = false;
             Status = message;
             Rebuild();
         }
@@ -223,7 +246,7 @@ namespace Planetarium.Nina {
                 Rebuild();
                 Status = $"{list.User} · à jour à {DateTime.Now:t}";
             } catch (AccessRevokedException) {
-                if (key == token) Forget("Accès retiré depuis le site : reconnecte-toi.");
+                if (key == token) Forget(AccessRemoved);
             } catch (Exception e) {
                 // Pas de notification : la séquence en cours ne doit pas être dérangée.
                 Logger.Debug($"Planetarium : lecture impossible ({e.Message})");

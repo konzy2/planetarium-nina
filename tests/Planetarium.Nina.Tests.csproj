@@ -7,7 +7,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../src/PlanetariumClient.cs;../src/LocalStore.cs;../src/TargetFormat.cs;../src/SkyMath.cs" />
+    <Compile Include="../src/PlanetariumClient.cs;../src/LocalStore.cs;../src/TargetFormat.cs;../src/SkyMath.cs;../src/TelescopeReport.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />

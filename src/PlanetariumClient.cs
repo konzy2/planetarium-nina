@@ -50,7 +50,7 @@ namespace Planetarium.Nina {
             http = new HttpClient(handler ?? new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) {
                 BaseAddress = site, Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 8 * 1024 * 1024,
             };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("planetarium-nina/1.0");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("planetarium-nina/1.2");
         }
 
         public Uri Site { get; }
@@ -96,6 +96,19 @@ namespace Planetarium.Nina {
             r.EnsureSuccessStatusCode();
             return await r.Content.ReadFromJsonAsync<TargetList>(ct).ConfigureAwait(false)
                 ?? throw new HttpRequestException("Réponse vide du site.");
+        }
+
+        public Task SendTelescopeAsync(string token, TelescopeReport report, CancellationToken ct) =>
+            TelescopeAsync(HttpMethod.Put, token, JsonContent.Create(report), ct);
+
+        public Task ClearTelescopeAsync(string token, CancellationToken ct) => TelescopeAsync(HttpMethod.Delete, token, null, ct);
+
+        private async Task TelescopeAsync(HttpMethod method, string token, HttpContent? body, CancellationToken ct) {
+            using var q = Authorized(method, "/api/plugin/telescope", token);
+            q.Content = body;
+            using var r = await http.SendAsync(q, ct).ConfigureAwait(false);
+            if (r.StatusCode == HttpStatusCode.Unauthorized) throw new AccessRevokedException();
+            r.EnsureSuccessStatusCode();
         }
 
         public async Task RevokeAsync(string token, CancellationToken ct) {

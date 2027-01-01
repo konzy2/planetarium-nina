@@ -22,6 +22,7 @@ namespace Planetarium.Nina {
         }
 
         private string KeyFile => Path.Combine(folder, "key.bin");
+        private string SendFile => Path.Combine(folder, "send-telescope");
         private string CacheFile => Path.Combine(folder, "targets.json");
 
         public string? ReadToken() {
@@ -35,8 +36,17 @@ namespace Planetarium.Nina {
         public void SaveToken(string token) => Write(KeyFile, protect(Encoding.UTF8.GetBytes(token)));
 
         public void Clear() {
-            foreach (var f in new[] { KeyFile, CacheFile }) {
+            foreach (var f in new[] { KeyFile, CacheFile, SendFile }) {
                 try { File.Delete(f); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
+        }
+
+        /// <summary>Envoi de la position du télescope : désactivé tant que l'utilisateur ne l'a pas demandé (présence du fichier).</summary>
+        public bool SendTelescope {
+            get => File.Exists(SendFile);
+            set {
+                try { if (value) Write(SendFile, Array.Empty<byte>()); else File.Delete(SendFile); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* le choix vaut alors jusqu'à la fermeture */ }
             }
         }
 

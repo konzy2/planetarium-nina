@@ -1,4 +1,5 @@
 using System.ComponentModel.Composition;
+using System.Threading.Tasks;
 using NINA.Plugin;
 using NINA.Plugin.Interfaces;
 
@@ -13,5 +14,7 @@ namespace Planetarium.Nina {
         /// N.I.N.A. crée la fiche et les panneaux séparément, d'où ce passage plutôt qu'un import.
         /// </summary>
         public PlanetariumDockable? Panel => PlanetariumDockable.Current;
+
+        public override Task Teardown() => Panel?.StopAsync() ?? Task.CompletedTask;
     }
 }
