@@ -34,7 +34,7 @@ où pointe la monture, avec le champ de la caméra, l'angle, la cible et le filt
 
 - Lecture seule : le plugin n'envoie aucune commande au matériel et n'agit pas sur la séquence.
 - Angle : celui du rotateur s'il a été synchronisé par une résolution d'image, sinon celui prévu pour la cible de la séquence.
-  Sans l'un ni l'autre, le site montre un cercle au lieu d'un cadre.
+  Caméra fixe : saisir son angle dans **Configuration** (propre au profil). Sinon, le dernier angle connu est repris, et le cadre est en pointillé.
 - La position disparaît du site quand la monture est déconnectée, l'option désactivée ou N.I.N.A. fermé.
 
 ## Angles

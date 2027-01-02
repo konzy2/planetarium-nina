@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -23,6 +24,7 @@ namespace Planetarium.Nina {
 
         private string KeyFile => Path.Combine(folder, "key.bin");
         private string SendFile => Path.Combine(folder, "send-telescope");
+        private string AnglesFile => Path.Combine(folder, "camera-angles.json");
         private string CacheFile => Path.Combine(folder, "targets.json");
 
         public string? ReadToken() {
@@ -48,6 +50,33 @@ namespace Planetarium.Nina {
                 try { if (value) Write(SendFile, Array.Empty<byte>()); else File.Delete(SendFile); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* le choix vaut alors jusqu'à la fermeture */ }
             }
+        }
+
+        private readonly object anglesLock = new();
+        private Dictionary<Guid, SavedAngles>? angles; // par profil : chaque setup a son angle
+
+        public SavedAngles ReadAngles(Guid profile) {
+            lock (anglesLock) return LoadAngles().GetValueOrDefault(profile) ?? new SavedAngles(null, null);
+        }
+
+        public void SaveAngles(Guid profile, Func<SavedAngles, SavedAngles> change) {
+            lock (anglesLock) {
+                var all = LoadAngles();
+                var old = all.GetValueOrDefault(profile) ?? new SavedAngles(null, null);
+                var now = change(old);
+                if (now == old) return;
+                all[profile] = now;
+                try { Write(AnglesFile, JsonSerializer.SerializeToUtf8Bytes(all)); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* gardé jusqu'à la fermeture */ }
+            }
+        }
+
+        private Dictionary<Guid, SavedAngles> LoadAngles() {
+            if (angles != null) return angles;
+            try {
+                if (File.Exists(AnglesFile)) angles = JsonSerializer.Deserialize<Dictionary<Guid, SavedAngles>>(File.ReadAllBytes(AnglesFile));
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
+            return angles ??= new();
         }
 
         /// <summary>Dernière liste reçue, pour travailler sans Internet.</summary>

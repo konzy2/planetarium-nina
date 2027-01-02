@@ -50,7 +50,7 @@ namespace Planetarium.Nina {
             http = new HttpClient(handler ?? new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) {
                 BaseAddress = site, Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 8 * 1024 * 1024,
             };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("planetarium-nina/1.2");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("planetarium-nina/1.2.1");
         }
 
         public Uri Site { get; }

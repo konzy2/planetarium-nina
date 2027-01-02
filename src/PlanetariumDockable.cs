@@ -74,7 +74,9 @@ namespace Planetarium.Nina {
                 sendTelescope = store.SendTelescope;
                 Rebuild();
             }
-            sender = new TelescopeSender(profileService, equipment, client, () => SendTelescope ? token : null,
+            LoadAngle();
+            profileService.ProfileChanged += (_, _) => LoadAngle();
+            sender = new TelescopeSender(profileService, equipment, client, store, () => SendTelescope ? token : null,
                 s => SendStatus = s, key => { if (key == token) Forget(AccessRemoved); });
             clockTimer = new Timer(_ => Tick(), null, TimeSpan.Zero, TimeSpan.FromMinutes(1));
             timer = new Timer(_ => _ = RefreshAsync(), null, TimeSpan.Zero, RefreshEvery);
@@ -100,6 +102,10 @@ namespace Planetarium.Nina {
         [ObservableProperty] private bool sendTelescope;
         [ObservableProperty] private string sendStatus = "";
 
+        /// <summary>Angle saisi pour une caméra fixe, propre au profil. Vide : automatique.</summary>
+        [ObservableProperty] private string cameraAngle = "";
+        [ObservableProperty] private string cameraAngleStatus = "";
+
         /// <summary>Pour les courbes d'altitude : nuit vue du lieu du profil, et heure actuelle (UTC).</summary>
         [ObservableProperty] private Night? night;
         [ObservableProperty] private DateTime clock;
@@ -122,6 +128,14 @@ namespace Planetarium.Nina {
             } catch (Exception e) {
                 Logger.Debug($"Planetarium : courbes d'altitude indisponibles ({e.Message})");
             }
+        }
+
+        private void LoadAngle() => CameraAngle = Nina.CameraAngle.Format(store.ReadAngles(profileService.ActiveProfile.Id).Manual);
+
+        partial void OnCameraAngleChanged(string value) {
+            var (ok, angle) = Nina.CameraAngle.Parse(value);
+            CameraAngleStatus = ok ? "" : "Écris un nombre entre -360 et 360, ou laisse vide.";
+            if (ok) store.SaveAngles(profileService.ActiveProfile.Id, a => a with { Manual = angle });
         }
 
         partial void OnSendTelescopeChanged(bool value) {

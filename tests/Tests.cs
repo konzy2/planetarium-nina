@@ -222,3 +222,36 @@ public class TelescopeTests {
         Assert.Contains("\"position_angle\":null", j);
     }
 }
+
+public class CameraAngleTests {
+    [Fact]
+    public void Priority() {
+        var s = new SavedAngles(20, 30);
+        Assert.Equal((5, "rotator"), CameraAngle.Choose(5, 10, s, 40));
+        Assert.Equal((20, "rotator"), CameraAngle.Choose(null, 10, s, 40));
+        Assert.Equal((10, "target"), CameraAngle.Choose(null, 10, s with { Manual = null }, 40));
+        Assert.Equal((30, null), CameraAngle.Choose(null, null, s with { Manual = null }, 40));
+        Assert.Equal((40, null), CameraAngle.Choose(null, null, new SavedAngles(null, null), 40));
+    }
+
+    [Theory]
+    [InlineData("", true, null)]
+    [InlineData(" 185 ", true, 185.0)]
+    [InlineData("-10,5", true, 349.5)]
+    [InlineData("12.5°", true, 12.5)]
+    [InlineData("-", false, null)]
+    [InlineData("400", false, null)]
+    [InlineData("abc", false, null)]
+    public void Parse(string text, bool ok, double? angle) => Assert.Equal((ok, angle), CameraAngle.Parse(text));
+
+    [Fact]
+    public void KeptPerProfile() {
+        var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Guid a = Guid.NewGuid(), b = Guid.NewGuid();
+        new LocalStore(dir, x => x, x => x).SaveAngles(a, s => s with { Manual = 185 });
+        var again = new LocalStore(dir, x => x, x => x);
+        Assert.Equal(185, again.ReadAngles(a).Manual);
+        Assert.Null(again.ReadAngles(b).Manual);
+        Directory.Delete(dir, true);
+    }
+}

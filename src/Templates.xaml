@@ -197,6 +197,14 @@
                     <TextBlock Style="{StaticResource Planetarium_Text}" Margin="0,4,0,0" FontSize="11" Opacity="0.75" TextWrapping="Wrap"
                                Text="Envoie où pointe la monture, l'angle et le champ de la caméra, la cible et le filtre en cours. Toi seul les vois sur le site, sans historique. Aucune commande n'est envoyée au matériel." />
                     <TextBlock Style="{StaticResource Planetarium_Text}" Margin="0,4,0,0" FontSize="11" Opacity="0.9" Text="{Binding SendStatus}" />
+
+                    <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Planetarium_Text}" VerticalAlignment="Center" Text="Angle de la caméra (°)" />
+                        <TextBox Width="80" Margin="8,0,0,0" VerticalContentAlignment="Center" Text="{Binding CameraAngle, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Style="{StaticResource Planetarium_Text}" Margin="8,0,0,0" VerticalAlignment="Center" FontSize="11" Text="{Binding CameraAngleStatus}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Planetarium_Text}" Margin="0,4,0,0" FontSize="11" Opacity="0.75" TextWrapping="Wrap"
+                               Text="Pour une caméra fixe : l'angle de position donné par une résolution d'image (nord vers l'est). Un rotateur synchronisé reste prioritaire. Vide : angle de la séquence, sinon le dernier connu. Propre à ce profil." />
                 </StackPanel>
 
                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Planetarium_Connect}" Focusable="False">

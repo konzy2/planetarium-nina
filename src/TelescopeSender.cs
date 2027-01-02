@@ -25,6 +25,7 @@ namespace Planetarium.Nina {
         private readonly IProfileService profiles;
         private readonly Equipment equipment;
         private readonly PlanetariumClient client;
+        private readonly LocalStore store;
         private readonly Func<string?> token;      // clé si l'envoi est activé, sinon null
         private readonly Action<string> status;
         private readonly Action<string> revoked;
@@ -36,11 +37,12 @@ namespace Planetarium.Nina {
         private DateTime lastAt, pauseUntil;
         private bool stopped;
 
-        public TelescopeSender(IProfileService profiles, Equipment equipment, PlanetariumClient client,
+        public TelescopeSender(IProfileService profiles, Equipment equipment, PlanetariumClient client, LocalStore store,
             Func<string?> token, Action<string> status, Action<string> revoked) {
             this.profiles = profiles;
             this.equipment = equipment;
             this.client = client;
+            this.store = store;
             this.token = token;
             this.status = status;
             this.revoked = revoked;
@@ -111,21 +113,16 @@ namespace Planetarium.Nina {
             var fw = TelescopeReport.Field(w, pixel, focal);
             var fh = TelescopeReport.Field(h, pixel, focal);
 
-            // Angle mesuré : rotateur calé par une résolution d'image. Sinon celui prévu pour la cible en cours.
             var target = CurrentTarget();
             var rotator = equipment.Rotator.GetInfo();
-            double? angle = null;
-            string? source = null;
-            if (rotator is { Connected: true, Synced: true }) {
-                angle = TelescopeReport.Angle(rotator.Position);
-                source = "rotator";
-            } else if (target != null) {
-                angle = TelescopeReport.Angle(target.PositionAngle);
-                source = "target";
-            }
+            double? measured = rotator is { Connected: true, Synced: true } ? TelescopeReport.Angle(rotator.Position) : null;
+            var (angle, source) = CameraAngle.Choose(measured, target == null ? null : TelescopeReport.Angle(target.PositionAngle),
+                store.ReadAngles(profile.Id), TelescopeReport.Angle(360 - profile.FramingAssistantSettings.LastRotationAngle));
+            // Retenu pour la suite. Pas pendant une rotation, pour ne pas écrire sur le disque toutes les 2 s.
+            if (source != null && rotator is not { IsMoving: true }) store.SaveAngles(profile.Id, a => a with { Last = angle });
             var wheel = equipment.FilterWheel.GetInfo();
             return new TelescopeReport(Math.Round(((j.RADegrees % 360) + 360) % 360, 5), Math.Round(Math.Clamp(j.Dec, -90, 90), 5),
-                TelescopeReport.StateOf(mount.AtPark, mount.Slewing, mount.TrackingEnabled), angle, angle == null ? null : source,
+                TelescopeReport.StateOf(mount.AtPark, mount.Slewing, mount.TrackingEnabled), angle, source,
                 fh == null ? null : fw, fw == null ? null : fh, TelescopeReport.Text(target?.TargetName, 100),
                 wheel is { Connected: true } ? TelescopeReport.Text(wheel.SelectedFilter?.Name, 40) : null);
         }
